@@ -78,7 +78,7 @@ enum class CropShape { Circle, Rectangle }
 
 /**
  * Full-screen modal image cropper. The user can pinch to zoom, drag to
- * pan, and rotate (two-finger twist, quarter-turn buttons, or the fine
+ * pan, and rotate (quarter-turn buttons or the fine
  * slider) the source image inside a crop window of [aspectRatio]
  * (width / height). On confirm, the region inside the crop window is
  * exported as a PNG no larger than [outputLongestPx] on its longest edge
@@ -297,13 +297,11 @@ private fun CropCanvas(
                 .fillMaxSize()
                 .background(Color.Black)
                 .pointerInput(imgW, imgH, cropW, cropH) {
-                    detectTransformGestures { _, pan, zoom, rotationChange ->
+                    detectTransformGestures { _, pan, zoom, _ ->
                         if (isExporting) return@detectTransformGestures
                         val newScale = (scale * zoom).coerceIn(minScale, maxScale)
-                        val newRotation = normalizeDeg(rotationDeg + rotationChange)
-                        val newOffset = clampOffset(offset + pan, newScale, newRotation)
+                        val newOffset = clampOffset(offset + pan, newScale, rotationDeg)
                         scale = newScale
-                        rotationDeg = newRotation
                         offset = newOffset
                     }
                 },
@@ -388,7 +386,7 @@ private fun CropCanvas(
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                "Pinch to zoom, drag to reposition, twist or use the slider to rotate",
+                "Pinch to zoom, drag to reposition, use the slider to rotate",
                 color = Color.White.copy(alpha = 0.65f),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(horizontal = 24.dp),
