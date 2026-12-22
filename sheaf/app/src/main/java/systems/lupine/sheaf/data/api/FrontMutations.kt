@@ -1,5 +1,6 @@
 package systems.lupine.sheaf.data.api
 
+import java.time.Instant
 import retrofit2.HttpException
 import systems.lupine.sheaf.data.model.FrontRead
 import systems.lupine.sheaf.data.model.FrontReplace
@@ -34,5 +35,32 @@ suspend fun SheafApiService.replaceFrontMembers(
         updateFront(frontId, FrontUpdate(memberIds = memberIds))
     } else {
         throw e
+    }
+}
+
+/**
+ * Take one member out of every front in [fronts], which must be all the open
+ * ones.
+ *
+ * A front ends if nobody would be left in it, or if whoever is left already has
+ * an open front of their own: removing B from {A, B} while {A} is also open
+ * would make a second {A}, which the server rejects with a 409.
+ */
+suspend fun SheafApiService.removeMemberFromFronts(
+    fronts: List<FrontRead>,
+    memberId: String,
+    removedAt: String? = null,
+) {
+    val (affected, others) = fronts.partition { memberId in it.memberIds }
+    val taken = others.map { it.memberIds.toSet() }
+    affected.forEach { x ->
+        val remaining = x.memberIds - memberId
+        if (remaining.isEmpty() || remaining.toSet() in taken) {
+            updateFront(x.id, FrontUpdate(endedAt = removedAt ?: Instant.now().toString()))
+        } else {
+            // Replace, not an in-place edit: keeps each remaining member's
+            // stint as its own history entry and emits one aggregated change.
+            replaceFrontMembers(x.id, remaining, startedAt = removedAt)
+        }
     }
 }

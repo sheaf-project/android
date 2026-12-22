@@ -26,6 +26,7 @@ import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.time.Instant
 import javax.inject.Inject
+import systems.lupine.sheaf.data.api.removeMemberFromFronts
 import systems.lupine.sheaf.data.api.replaceFrontMembers
 
 // ── List ──────────────────────────────────────────────────────────────────────
@@ -116,21 +117,7 @@ class MembersViewModel @Inject constructor(
         viewModelScope.launch {
             _state.update { it.copy(error = null) }
             runCatching {
-                _state.value.currentFronts.filter { memberId in it.memberIds }.forEach { front ->
-                    if (front.memberIds.size == 1) {
-                        // Last one out: the front itself ends. Replace needs a
-                        // non-empty member list, so this stays an end.
-                        api.updateFront(front.id, FrontUpdate(endedAt = Instant.now().toString()))
-                    } else {
-                        // Co-front shrinking. Replace keeps the remaining
-                        // members' history entries intact and lands as one
-                        // aggregated change; editing in place did neither.
-                        api.replaceFrontMembers(
-                            front.id,
-                            front.memberIds - memberId,
-                        )
-                    }
-                }
+                api.removeMemberFromFronts(_state.value.currentFronts, memberId)
             }.onFailure { e ->
                 _state.update { it.copy(error = e.toUserMessage()) }
                 return@launch
@@ -901,21 +888,7 @@ class MemberProfileViewModel @Inject constructor(
     fun removeFromFront() {
         viewModelScope.launch {
             runCatching {
-                _state.value.currentFronts.filter { memberId in it.memberIds }.forEach { front ->
-                    if (front.memberIds.size == 1) {
-                        // Last one out: the front itself ends. Replace needs a
-                        // non-empty member list, so this stays an end.
-                        api.updateFront(front.id, FrontUpdate(endedAt = Instant.now().toString()))
-                    } else {
-                        // Co-front shrinking. Replace keeps the remaining
-                        // members' history entries intact and lands as one
-                        // aggregated change; editing in place did neither.
-                        api.replaceFrontMembers(
-                            front.id,
-                            front.memberIds - memberId,
-                        )
-                    }
-                }
+                api.removeMemberFromFronts(_state.value.currentFronts, memberId)
             }.onFailure { e -> _state.update { it.copy(error = e.toUserMessage()) }
                 return@launch
             }
