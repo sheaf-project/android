@@ -13,10 +13,9 @@ import systems.lupine.sheaf.data.db.PendingFrontSwitch
 import systems.lupine.sheaf.data.db.PendingOperationsDao
 import systems.lupine.sheaf.data.db.SheafDatabase
 import systems.lupine.sheaf.data.model.FrontCreate
-import systems.lupine.sheaf.data.model.FrontUpdate
 import java.time.Instant
 import systems.lupine.sheaf.data.model.FrontReplace
-import systems.lupine.sheaf.data.api.replaceFrontMembers
+import systems.lupine.sheaf.data.api.removeMemberFromFronts
 
 @HiltWorker
 class SyncWorker @AssistedInject constructor(
@@ -58,23 +57,9 @@ class SyncWorker @AssistedInject constructor(
     private suspend fun replayRemoval(dao: PendingOperationsDao, removal: PendingFrontRemoval): Boolean {
         val removedAtIso = Instant.ofEpochMilli(removal.createdAt).toString()
         return runCatching {
-            val fronts = api.getCurrentFronts()
-            fronts.filter { removal.memberId in it.memberIds }.forEach { front ->
-                val remaining = front.memberIds - removal.memberId
-                if (remaining.isEmpty()) {
-                    api.updateFront(front.id, FrontUpdate(endedAt = removedAtIso))
-                } else {
-                    // Same replace-don't-edit rule as the online path, so a
-                    // removal queued offline lands identically when it drains.
-                    // startedAt carries the original removal time, keeping the
-                    // history boundary where the user actually made the change.
-                    api.replaceFrontMembers(
-                        front.id,
-                        memberIds = remaining,
-                        startedAt = removedAtIso,
-                    )
-                }
-            }
+            // removedAt carries the original removal time, keeping the history
+            // boundary where the user actually made the change.
+            api.removeMemberFromFronts(api.getCurrentFronts(), removal.memberId, removedAt = removedAtIso)
         }.fold(
             onSuccess = { dao.deleteRemoval(removal); false },
             onFailure = { e ->

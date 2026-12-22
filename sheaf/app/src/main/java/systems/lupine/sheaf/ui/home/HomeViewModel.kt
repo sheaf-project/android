@@ -12,7 +12,6 @@ import systems.lupine.sheaf.data.model.AnnouncementPublic
 import systems.lupine.sheaf.data.model.ClientSettingsBody
 import systems.lupine.sheaf.data.model.FrontCreate
 import systems.lupine.sheaf.data.model.FrontRead
-import systems.lupine.sheaf.data.model.FrontUpdate
 import systems.lupine.sheaf.data.model.GroupRead
 import systems.lupine.sheaf.data.model.MemberRead
 import systems.lupine.sheaf.data.model.PendingActionRead
@@ -37,7 +36,7 @@ import kotlinx.coroutines.launch
 import java.time.Instant
 import javax.inject.Inject
 import systems.lupine.sheaf.data.model.FrontReplace
-import systems.lupine.sheaf.data.api.replaceFrontMembers
+import systems.lupine.sheaf.data.api.removeMemberFromFronts
 
 data class HomeUiState(
     val user: UserRead? = null,
@@ -615,17 +614,7 @@ class HomeViewModel @Inject constructor(
             _state.update { it.copy(error = null) }
             if (networkMonitor.isOnline.first()) {
                 runCatching {
-                    _state.value.currentFronts.filter { memberId in it.memberIds }.forEach { front ->
-                        val remaining = front.memberIds - memberId
-                        if (remaining.isEmpty()) {
-                            api.updateFront(front.id, FrontUpdate(endedAt = Instant.now().toString()))
-                        } else {
-                            // Replace, not an in-place member edit: keeps each
-                            // remaining member's stint as its own history entry
-                            // and emits one aggregated change.
-                            api.replaceFrontMembers(front.id, remaining)
-                        }
-                    }
+                    api.removeMemberFromFronts(_state.value.currentFronts, memberId)
                 }.onFailure { e ->
                     _state.update { it.copy(error = e.toUserMessage()) }
                     return@launch
