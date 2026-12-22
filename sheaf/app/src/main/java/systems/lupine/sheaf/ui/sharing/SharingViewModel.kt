@@ -50,7 +50,8 @@ data class SharingUiState(
     val stepUp: PendingRaise? = null,
     val stepUpError: String? = null,
     val needsAttestation: PendingRaise? = null,
-    // Shown exactly once: nothing can read a link token back afterwards.
+    // The full link, shown exactly once: nothing can read a link token back
+    // afterwards.
     val newToken: String? = null,
 ) {
     val stepUpMeaningful: Boolean get() = stepUpArmed && authTier != "none"
@@ -186,11 +187,12 @@ class SharingViewModel @Inject constructor(
             _state.update { it.copy(busy = true, actionError = null, stepUpError = null) }
             runCatching { api.createShareGrant(body) }
                 .onSuccess { created ->
+                    val link = created.token?.let { shareLink(it) }
                     _state.update {
                         it.copy(
                             busy = false,
                             stepUp = null,
-                            newToken = created.token,
+                            newToken = link,
                         )
                     }
                     reload()
@@ -226,7 +228,8 @@ class SharingViewModel @Inject constructor(
 
     fun rotateGrant(id: String) = run(errorFallback = "Failed to rotate") {
         val rotated = api.rotateShareGrant(id)
-        _state.update { it.copy(newToken = rotated.token) }
+        val link = rotated.token?.let { shareLink(it) }
+        _state.update { it.copy(newToken = link) }
         reload()
     }
 
@@ -234,6 +237,9 @@ class SharingViewModel @Inject constructor(
         api.deleteShareView(id)
         reload()
     }
+
+    private suspend fun shareLink(token: String): String =
+        buildShareLink(runCatching { api.getAuthConfig() }.getOrNull()?.baseUrl, token)
 
     fun clearToken() { _state.update { it.copy(newToken = null) } }
     fun clearActionError() { _state.update { it.copy(actionError = null) } }
@@ -266,4 +272,11 @@ class SharingViewModel @Inject constructor(
                 }
         }
     }
+}
+
+// With no base URL the bare token still has to reach the user, since it can't
+// be fetched again.
+internal fun buildShareLink(baseUrl: String?, token: String): String {
+    val x = baseUrl?.trim()?.trimEnd('/')
+    return if (x.isNullOrEmpty()) token else "$x/s/$token"
 }
