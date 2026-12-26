@@ -4,7 +4,7 @@ All notable changes to the Sheaf Android client are recorded here. Format loosel
 follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); the project
 uses semantic versioning (`MAJOR.MINOR.PATCH`).
 
-## [Unreleased]
+## [1.6.2] - 2026-12-26
 
 ### Fixed
 
@@ -30,6 +30,26 @@ uses semantic versioning (`MAJOR.MINOR.PATCH`).
   chain of back-to-back entries is joined by the times matching exactly, so
   rounding one side split the chain and restarted that member's timer. Only the
   fields you actually changed are sent now.
+
+- **The member count on the settings screen leaves out custom fronts.** Custom
+  fronts were counted as members, so the total did not match the member list.
+
+- **The sharing screen shows the whole share link, not just the token.** You
+  got the bare token, which is not something you can send anyone, and a link
+  cannot be read back after you close the screen, so the only way out was to
+  create another one. On an instance that does not report its own address the
+  token is still shown by itself.
+
+- **Pinching to zoom no longer tilts the image.** The avatar and banner cropper
+  read two-finger rotation along with the pinch, so zooming almost always left
+  the image slightly crooked. Rotation is now on the slider and the quarter-turn
+  buttons only.
+
+- **Taking someone out of a co-front works when whoever is left is already
+  fronting on their own.** With a solo front and a co-front both open, removing
+  the other person tried to start a second identical solo front, which the
+  server refuses, so the removal failed. Offline it hit the same refusal and was
+  quietly dropped from the queue. The co-front is now ended instead.
 
 ## [1.6.1] - 2026-10-24
 
